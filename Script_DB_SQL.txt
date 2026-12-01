@@ -1,0 +1,81 @@
+CREATE DATABASE SOP_Mabele_Biscoitos;
+GO
+USE SOP_Mabele_Biscoitos;
+GO
+
+-- 1. Dimensão de Produtos (10 SKUs)
+CREATE TABLE Dim_Produtos (
+    SKU_ID VARCHAR(10) PRIMARY KEY,
+    Nome_Produto VARCHAR(100) NOT NULL,
+    Categoria VARCHAR(50) NOT NULL,
+    Linha_Producao VARCHAR(50) NOT NULL,
+    Custo_Unitario_Caixa DECIMAL(10,2) NOT NULL,
+    Preco_Venda_Caixa DECIMAL(10,2) NOT NULL
+);
+
+-- 2. Dimensão de Unidades (Fábrica Simões Filho + 4 CDs Regionais Bahia)
+CREATE TABLE Dim_Unidades (
+    Unidade_ID VARCHAR(10) PRIMARY KEY,
+    Nome_Unidade VARCHAR(100) NOT NULL,
+    Tipo_Unidade VARCHAR(30) NOT NULL,
+    Cidade VARCHAR(60) NOT NULL,
+    Regiao_Bahia VARCHAR(60) NOT NULL
+);
+
+-- 3. Fato Demanda e Vendas (Nos 4 CDs por Canal)
+CREATE TABLE Fato_Demanda_Vendas (
+    ID INT IDENTITY(1,1) PRIMARY KEY,
+    Data_Referencia DATE NOT NULL,
+    Unidade_ID VARCHAR(10) FOREIGN KEY REFERENCES Dim_Unidades(Unidade_ID),
+    Canal_Venda VARCHAR(40) NOT NULL,
+    SKU_ID VARCHAR(10) FOREIGN KEY REFERENCES Dim_Produtos(SKU_ID),
+    Qtd_Forecast_Caixas INT NOT NULL,
+    Qtd_Pedidos_Carteira_Caixas INT NOT NULL,
+    Qtd_Faturada_Real_Caixas INT NOT NULL,
+    Qtd_Corte_Ruptura_Caixas INT NOT NULL
+);
+
+-- 4. Fato Produção e Capacidade (Fábrica Simões Filho)
+CREATE TABLE Fato_Producao_Capacidade (
+    ID INT IDENTITY(1,1) PRIMARY KEY,
+    Data_Producao DATE NOT NULL,
+    Unidade_ID VARCHAR(10) FOREIGN KEY REFERENCES Dim_Unidades(Unidade_ID),
+    Linha_Producao VARCHAR(50) NOT NULL,
+    SKU_ID VARCHAR(10) FOREIGN KEY REFERENCES Dim_Produtos(SKU_ID),
+    Capacidade_Nominal_Caixas INT NOT NULL,
+    Plano_Mestre_MPS_Caixas INT NOT NULL,
+    Producao_Realizada_Caixas INT NOT NULL,
+    Horas_Parada_Nao_Programada DECIMAL(6,2) NOT NULL
+);
+
+-- 5. Fato Estoque Diário (Fábrica + 4 CDs)
+CREATE TABLE Fato_Estoque_Diario (
+    ID INT IDENTITY(1,1) PRIMARY KEY,
+    Data_Posicao DATE NOT NULL,
+    Unidade_ID VARCHAR(10) FOREIGN KEY REFERENCES Dim_Unidades(Unidade_ID),
+    SKU_ID VARCHAR(10) FOREIGN KEY REFERENCES Dim_Produtos(SKU_ID),
+    Saldo_Estoque_Caixas INT NOT NULL,
+    Estoque_Seguranca_Caixas INT NOT NULL,
+    Estoque_Risco_Vencimento_Caixas INT NOT NULL
+);
+
+-- Carga Inicial das Dimensões
+INSERT INTO Dim_Unidades VALUES
+('FAB-SF', 'Fábrica Simões Filho', 'Fabrica', 'Simões Filho', 'Metropolitana de Salvador'),
+('CD-ILH', 'CD Regional Ilhéus', 'CD Regional', 'Ilhéus', 'Litoral Sul'),
+('CD-JUA', 'CD Regional Juazeiro', 'CD Regional', 'Juazeiro', 'Sertão do São Francisco'),
+('CD-VDC', 'CD Regional Vitória da Conquista', 'CD Regional', 'Vitória da Conquista', 'Sudoeste Baiano'),
+('CD-BAR', 'CD Regional Barreiras', 'CD Regional', 'Barreiras', 'Bacia do Rio Grande');
+
+INSERT INTO Dim_Produtos VALUES
+('MAB-001', 'Cream Cracker Tradicional 400g', 'Salgados', 'Linha_Forno_01', 42.00, 64.90),
+('MAB-002', 'Cream Cracker Integral 400g', 'Salgados', 'Linha_Forno_01', 45.50, 69.90),
+('MAB-003', 'Água e Sal Tradicional 400g', 'Salgados', 'Linha_Forno_01', 40.00, 61.50),
+('MAB-004', 'Biscoito Maria Tradicional 400g', 'Doces Secos', 'Linha_Forno_02', 39.50, 61.00),
+('MAB-005', 'Rosquinha de Coco 350g', 'Doces Secos', 'Linha_Forno_02', 36.00, 56.90),
+('MAB-006', 'Biscoito Maizena 400g', 'Doces Secos', 'Linha_Forno_02', 38.00, 58.90),
+('MAB-007', 'Recheado Chocolate 130g', 'Recheados', 'Linha_Recheio_03', 48.00, 76.50),
+('MAB-008', 'Recheado Morango 130g', 'Recheados', 'Linha_Recheio_03', 47.00, 75.00),
+('MAB-009', 'Wafer Morango 140g', 'Wafers', 'Linha_Wafer_04', 44.00, 71.00),
+('MAB-010', 'Wafer Chocolate 140g', 'Wafers', 'Linha_Wafer_04', 45.00, 72.50);
+GO

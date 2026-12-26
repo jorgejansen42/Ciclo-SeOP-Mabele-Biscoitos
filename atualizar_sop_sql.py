@@ -240,6 +240,14 @@ def garantir_colunas_vendas(conn):
         "Valor_Faturado_BRL": "DECIMAL(14,2) NULL",
         "Valor_Corte_Ruptura_BRL": "DECIMAL(14,2) NULL",
         "Status_Pedido": "VARCHAR(25) NULL",
+        "Data_Prometida_Entrega": "DATE NULL",
+        "Data_Entrega_Real": "DATE NULL",
+        "Transit_Time_Real_Dias": "INT NULL",
+        "Atraso_Dias": "INT NULL",
+        "Flag_On_Time": "INT NULL",
+        "Flag_In_Full": "INT NULL",
+        "Flag_OTIF": "INT NULL",
+        "Motivo_Falha_OTIF": "VARCHAR(40) NULL",
     }
     existentes = {
         r[0] for r in conn.execute(text("""
@@ -353,6 +361,46 @@ def backfill_cd_salvador_se_ausente(conn, df_produtos, preco_col, pool_clientes,
                     else ("Corte Parcial" if faturado > 0 else "Ruptura Total")
                 )
 
+                # Cálculo OTD / OTIF (CD-SSA fixo nesta função de backfill)
+                lead_time_sla = int(cliente["Lead_Time_Dias"])
+                data_prometida = data_corrente + timedelta(days=lead_time_sla)
+                eh_cross_cd = ("CD-SSA" != cliente["CD_Principal_ID"])
+                prob_atraso = 0.38 if eh_cross_cd else 0.05
+                if dia_semana in [3, 4] or data_corrente.day >= 25:
+                    prob_atraso = min(0.60, prob_atraso + 0.05)
+
+                if faturado == 0:
+                    data_entrega_real = None
+                    transit_time_real = None
+                    atraso_dias = None
+                    flag_on_time = None
+                else:
+                    if rng.random() < prob_atraso:
+                        dias_atraso = rng.randint(1, 3) if eh_cross_cd else rng.randint(1, 2)
+                        data_entrega_real = data_prometida + timedelta(days=dias_atraso)
+                    elif lead_time_sla >= 2 and rng.random() < 0.15:
+                        data_entrega_real = data_prometida - timedelta(days=1)
+                    else:
+                        data_entrega_real = data_prometida
+
+                    transit_time_real = (data_entrega_real - data_corrente).days
+                    atraso_dias = max(0, (data_entrega_real - data_prometida).days)
+                    flag_on_time = 1 if data_entrega_real <= data_prometida else 0
+
+                flag_in_full = 1 if corte_ruptura == 0 else 0
+                flag_otif = 1 if (flag_on_time == 1 and flag_in_full == 1) else 0
+
+                if faturado == 0:
+                    motivo_otif = "Ruptura Total"
+                elif flag_otif == 1:
+                    motivo_otif = "OTIF OK"
+                elif flag_on_time == 0 and flag_in_full == 1:
+                    motivo_otif = "Falha Prazo (Atraso)"
+                elif flag_on_time == 1 and flag_in_full == 0:
+                    motivo_otif = "Falha Volume (Corte)"
+                else:
+                    motivo_otif = "Falha Dupla (Atraso + Corte)"
+
                 novos_demanda.append({
                     "Data_Referencia": data_corrente,
                     "Unidade_ID": "CD-SSA",
@@ -369,6 +417,14 @@ def backfill_cd_salvador_se_ausente(conn, df_produtos, preco_col, pool_clientes,
                     "Valor_Faturado_BRL": round(faturado * preco_caixa, 2),
                     "Valor_Corte_Ruptura_BRL": round(corte_ruptura * preco_caixa, 2),
                     "Status_Pedido": status_pedido,
+                    "Data_Prometida_Entrega": data_prometida,
+                    "Data_Entrega_Real": data_entrega_real,
+                    "Transit_Time_Real_Dias": transit_time_real,
+                    "Atraso_Dias": atraso_dias,
+                    "Flag_On_Time": flag_on_time,
+                    "Flag_In_Full": flag_in_full,
+                    "Flag_OTIF": flag_otif,
+                    "Motivo_Falha_OTIF": motivo_otif,
                 })
 
             estoque_ssa[sku] = estoque_disp_cd
@@ -525,6 +581,46 @@ def gerar_incrementos_ate_hoje(dias_carga_inicial: int = 30):
                             else ("Corte Parcial" if faturado > 0 else "Ruptura Total")
                         )
 
+                        # Cálculo OTD / OTIF (multi-CD)
+                        lead_time_sla = int(cliente["Lead_Time_Dias"])
+                        data_prometida = data_corrente + timedelta(days=lead_time_sla)
+                        eh_cross_cd = (cd != cliente["CD_Principal_ID"])
+                        prob_atraso = 0.38 if eh_cross_cd else (0.05 if cd == "CD-SSA" else 0.10)
+                        if dia_semana in [3, 4] or data_corrente.day >= 25:
+                            prob_atraso = min(0.60, prob_atraso + 0.05)
+
+                        if faturado == 0:
+                            data_entrega_real = None
+                            transit_time_real = None
+                            atraso_dias = None
+                            flag_on_time = None
+                        else:
+                            if rng.random() < prob_atraso:
+                                dias_atraso = rng.randint(1, 3) if eh_cross_cd else rng.randint(1, 2)
+                                data_entrega_real = data_prometida + timedelta(days=dias_atraso)
+                            elif lead_time_sla >= 2 and rng.random() < 0.15:
+                                data_entrega_real = data_prometida - timedelta(days=1)
+                            else:
+                                data_entrega_real = data_prometida
+
+                            transit_time_real = (data_entrega_real - data_corrente).days
+                            atraso_dias = max(0, (data_entrega_real - data_prometida).days)
+                            flag_on_time = 1 if data_entrega_real <= data_prometida else 0
+
+                        flag_in_full = 1 if corte_ruptura == 0 else 0
+                        flag_otif = 1 if (flag_on_time == 1 and flag_in_full == 1) else 0
+
+                        if faturado == 0:
+                            motivo_otif = "Ruptura Total"
+                        elif flag_otif == 1:
+                            motivo_otif = "OTIF OK"
+                        elif flag_on_time == 0 and flag_in_full == 1:
+                            motivo_otif = "Falha Prazo (Atraso)"
+                        elif flag_on_time == 1 and flag_in_full == 0:
+                            motivo_otif = "Falha Volume (Corte)"
+                        else:
+                            motivo_otif = "Falha Dupla (Atraso + Corte)"
+
                         novos_demanda.append({
                             "Data_Referencia": data_corrente,
                             "Unidade_ID": cd,
@@ -541,6 +637,14 @@ def gerar_incrementos_ate_hoje(dias_carga_inicial: int = 30):
                             "Valor_Faturado_BRL": round(faturado * preco_caixa, 2),
                             "Valor_Corte_Ruptura_BRL": round(corte_ruptura * preco_caixa, 2),
                             "Status_Pedido": status_pedido,
+                            "Data_Prometida_Entrega": data_prometida,
+                            "Data_Entrega_Real": data_entrega_real,
+                            "Transit_Time_Real_Dias": transit_time_real,
+                            "Atraso_Dias": atraso_dias,
+                            "Flag_On_Time": flag_on_time,
+                            "Flag_In_Full": flag_in_full,
+                            "Flag_OTIF": flag_otif,
+                            "Motivo_Falha_OTIF": motivo_otif,
                         })
 
                     estoque_atual[(cd, sku)] = estoque_disp_cd
@@ -552,7 +656,6 @@ def gerar_incrementos_ate_hoje(dias_carga_inicial: int = 30):
                         "Estoque_Seguranca_Caixas": cfg["estoque_seg"],
                         "Estoque_Risco_Vencimento_Caixas": int(estoque_disp_cd * 0.07) if estoque_disp_cd > cfg["limite_venc"] else 0,
                     })
-
                 estoque_atual[("FAB-SF", sku)] = saldo_fab
                 novos_estoque.append({
                     "Data_Posicao": data_corrente,

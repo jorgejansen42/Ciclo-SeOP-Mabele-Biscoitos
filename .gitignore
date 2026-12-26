@@ -1,0 +1,11 @@
+# Chaves e configurações locais
+.env
+.vscode/
+__pycache__/
+*.pyc
+
+# Exports locais em CSV gerados pelo Python
+dados_exportados_sop/
+
+# Arquivo pesado do Power BI (remova se quiser subir o .pbix)
+*.pbix

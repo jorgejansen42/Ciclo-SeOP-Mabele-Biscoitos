@@ -40,8 +40,9 @@ def gerar_func(seq: int) -> dict:
         "RG": f"{random.randint(10,99)}.{random.randint(100,999)}.{random.randint(100,999)}-1", "CBO": cbo,
         "Carteira_de_Trabalho": f"{random.randint(1000000,9999999)}/0001-BA", "Unidade_ID": uid, "ID_Area": id_area, "Area": area,
         "Centro_de_Custo": f"CC-{id_area[-2:]}-{'100' if uid=='FAB-SF' else '200'}", "Cargo": cargo, "Turno": turno,
-        "Data_Admissao": date.today(), "Data_Desligamento": None, "Data_Afastamento": None, "Salario": sal, "Carga_Horaria_Semanal": 44, #dado vai para Lost Time Injury Frequency Rate LTIFR ou Taxa de Frequência de Lesões com Afastamento um indicador de segurança do trabalho que mede quantos acidentes com afastamento ocorrem a cada 1 milhão de horas trabalhadas
-    }
+        "Data_Admissao": date.today(), "Data_Desligamento": None, "Data_Afastamento": None, "Salario": sal, "Carga_Horaria_Semanal": 44, 
+    } 
+    # dado vai para Lost Time Injury Frequency Rate LTIFR ou Taxa de Frequência de Lesões com Afastamento um indicador de segurança do trabalho que mede quantos acidentes com afastamento ocorrem a cada 1 milhão de horas trabalhadas
 
 def run():
     hoje = date.today()

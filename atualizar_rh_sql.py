@@ -18,8 +18,8 @@ SERVER_NAME = os.getenv("SQL_SERVER", "localhost")
 DATABASE_NAME = os.getenv("SQL_DATABASE", "SOP_Mabele_Biscoitos")
 ODBC_DRIVER = os.getenv("ODBC_DRIVER", "ODBC Driver 17 for SQL Server")
 
-# Base atual após carga de TI e Qualidade em FAB-SF: 411 registros (FUNC-0398 a FUNC-0411)
-META_ATIVOS = int(os.getenv("RH_META_ATIVOS", "435"))
+# Base atual após carga de Fiscal, Contabilidade, SST e Meio Ambiente: 461 registros (até FUNC-0461)
+META_ATIVOS = int(os.getenv("RH_META_ATIVOS", "461"))
 DRY_RUN = os.getenv("RH_DRY_RUN", "true").lower() in ("1", "true", "yes", "sim")
 
 # Se True, também gera registros iniciais de ponto para novos admitidos (se tabela existir)
@@ -38,10 +38,50 @@ engine = create_engine(f"mssql+pyodbc:///?odbc_connect={urllib.parse.quote_plus(
 
 UNIDADES = {
     "FAB-SF": {"codigo_cc": "100", "bairro": "Distrito Industrial"},
+    "CD-SSA": {"codigo_cc": "200", "bairro": "São Cristóvão"},
     "CD-ILH": {"codigo_cc": "200", "bairro": "Centro"},
     "CD-JUA": {"codigo_cc": "200", "bairro": "Centro"},
     "CD-VDC": {"codigo_cc": "200", "bairro": "Centro"},
     "CD-BAR": {"codigo_cc": "200", "bairro": "Centro"},
+}
+
+LOGRADOUROS_POR_UNIDADE = {
+    "FAB-SF": [
+        ("Rua da Matriz", "Centro", "Simões Filho/BA"),
+        ("Rua Marechal Deodoro", "CIA I", "Simões Filho/BA"),
+        ("Rua Bela Vista", "Ponto Parada", "Simões Filho/BA"),
+        ("Rua Tiradentes", "Vida Nova", "Simões Filho/BA"),
+        ("Rua das Hortênsias", "Pituba", "Salvador/BA"),
+        ("Rua Waldemar Falcão", "Brotas", "Salvador/BA"),
+        ("Av. Luís Tarquínio Pontes", "Centro", "Lauro de Freitas/BA"),
+        ("Rua do Rosário", "Centro", "Camaçari/BA"),
+    ],
+    "CD-SSA": [
+        ("Rua São Cristóvão", "São Cristóvão", "Salvador/BA"),
+        ("Rua Cônego Pereira", "Sete Portas", "Salvador/BA"),
+        ("Rua Professor Magalhães Neto", "Itaigara", "Salvador/BA"),
+        ("Av. Oceânica", "Ondina", "Salvador/BA"),
+    ],
+    "CD-ILH": [
+        ("Av. Soares Lopes", "Centro", "Ilhéus/BA"),
+        ("Rua Coronel Pessoa", "Cidade Nova", "Ilhéus/BA"),
+        ("Av. Lomanto Júnior", "Pontal", "Ilhéus/BA"),
+    ],
+    "CD-JUA": [
+        ("Av. Adolfo Viana", "Centro", "Juazeiro/BA"),
+        ("Rua Aprígio Duarte", "Santo Antônio", "Juazeiro/BA"),
+        ("Rua do Paraíso", "Alagadiço", "Juazeiro/BA"),
+    ],
+    "CD-VDC": [
+        ("Av. Olívia Flores", "Candeias", "Vitória da Conquista/BA"),
+        ("Av. Presidente Dutra", "Jardim Guanabara", "Vitória da Conquista/BA"),
+        ("Rua Maximiliano Fernandes", "Centro", "Vitória da Conquista/BA"),
+    ],
+    "CD-BAR": [
+        ("Av. Clériston Andrade", "Centro", "Barreiras/BA"),
+        ("Rua Alberto Coimbra", "Renato Gonçalves", "Barreiras/BA"),
+        ("Av. Antônio Carlos Magalhães", "Sandra Regina", "Barreiras/BA"),
+    ],
 }
 
 ESTRUTURA_AREAS = {
@@ -102,18 +142,6 @@ ESTRUTURA_AREAS = {
             ("Coordenador de Compras", 11200.0, "1226-10", 0.2),
         ],
     },
-    "Fiscal": {
-        "uid": "FAB-SF",
-        "id_area": "AR-05",
-        "turno_padrao": "ADM",
-        "permite_turnos_fabrica": False,
-        "peso": 0.7,
-        "cargos": [
-            ("Assistente Fiscal", 2650.0, "4110-10", 3.0),
-            ("Analista Fiscal JR", 3600.0, "2522-10", 2.0),
-            ("Analista Fiscal PL", 4900.0, "2522-10", 1.0),
-        ],
-    },
     "Juridico": {
         "uid": "FAB-SF",
         "id_area": "AR-06",
@@ -152,18 +180,6 @@ ESTRUTURA_AREAS = {
             ("Coordenador de Producao", 11200.0, "1222-05", 0.2),
         ],
     },
-    "ESG": {
-        "uid": "FAB-SF",
-        "id_area": "AR-09",
-        "turno_padrao": "Turno 1",
-        "permite_turnos_fabrica": True,
-        "peso": 0.8,
-        "cargos": [
-            ("Tecnico em Seguranca do Trabalho", 3800.0, "3516-05", 3.0),
-            ("Analista de ESG JR", 3600.0, "2522-10", 2.0),
-            ("Analista de ESG PL", 4900.0, "2522-10", 1.0),
-        ],
-    },
     "TI": {
         "uid": "FAB-SF",
         "id_area": "AR-10",
@@ -196,18 +212,119 @@ ESTRUTURA_AREAS = {
             ("Diretor de Qualidade", 24500.0, "1225-05", 0.05),
         ],
     },
+    "Fiscal": {
+        "uid": "FAB-SF",
+        "id_area": "AR-12",
+        "turno_padrao": "ADM",
+        "permite_turnos_fabrica": False,
+        "peso": 1.0,
+        "cargos": [
+            ("Assistente Fiscal", 2650.0, "4131-10", 3.0),
+            ("Analista Fiscal JR", 3600.0, "2522-10", 2.5),
+            ("Analista Fiscal PL", 4900.0, "2522-10", 1.5),
+            ("Analista Fiscal SR", 6400.0, "2522-10", 0.9),
+            ("Coordenador Fiscal", 11200.0, "2522-10", 0.25),
+            ("Gerente Fiscal", 16500.0, "1421-05", 0.1),
+            ("Diretor Fiscal", 24500.0, "1231-05", 0.05),
+        ],
+    },
+    "Contabilidade": {
+        "uid": "FAB-SF",
+        "id_area": "AR-13",
+        "turno_padrao": "ADM",
+        "permite_turnos_fabrica": False,
+        "peso": 1.0,
+        "cargos": [
+            ("Assistente Contábil", 2650.0, "4131-10", 3.0),
+            ("Analista Contábil JR", 3600.0, "2522-10", 2.5),
+            ("Analista Contábil PL", 4900.0, "2522-10", 1.5),
+            ("Analista Contábil SR", 6400.0, "2522-10", 0.9),
+            ("Coordenador Contábil", 11200.0, "2522-10", 0.25),
+            ("Gerente de Contabilidade", 16500.0, "1421-05", 0.1),
+        ],
+    },
+    "Saude e Seguranca": {
+        "uid": "FAB-SF",
+        "id_area": "AR-14",
+        "turno_padrao": "ADM",
+        "permite_turnos_fabrica": False,
+        "peso": 0.9,
+        "cargos": [
+            ("Tecnico de Seguranca JR", 2950.0, "3516-05", 3.0),
+            ("Tecnico de Seguranca PL", 3800.0, "3516-05", 2.5),
+            ("Tecnico de Seguranca SR", 4800.0, "3516-05", 1.5),
+            ("Enfermeiro do Trabalho", 6200.0, "2235-30", 0.8),
+            ("Engenheiro de Seguranca do Trabalho", 9800.0, "2149-15", 0.4),
+            ("Coordenador de Saude e Seguranca", 12800.0, "2251-40", 0.2),
+        ],
+    },
+    "Meio Ambiente": {
+        "uid": "FAB-SF",
+        "id_area": "AR-15",
+        "turno_padrao": "ADM",
+        "permite_turnos_fabrica": False,
+        "peso": 0.8,
+        "cargos": [
+            ("Tecnico Ambiental", 2800.0, "3112-05", 3.0),
+            ("Analista Ambiental JR", 3600.0, "2140-05", 2.5),
+            ("Analista Ambiental PL", 4900.0, "2140-05", 1.5),
+            ("Engenheiro Ambiental", 8900.0, "2140-05", 0.5),
+            ("Coordenador de Meio Ambiente", 11200.0, "2140-05", 0.2),
+        ],
+    },
 }
 
 NOMES = [
     "Lucas", "Mariana", "Rafael", "Camila", "Gabriel", "Beatriz",
-    "Gustavo", "Larissa", "Bruno", "Fernanda", "Eduardo", "Patricia",
-    "Thiago", "Helena", "Rodrigo", "Amanda", "Diego", "Juliana",
+    "Pedro", "Juliana", "Jorge", "Gustavo", "Larissa", "Bruno",
+    "Fernanda", "Eduardo", "Patricia", "Raquel", "Vinicius", "Carla",
+    "Felipe", "Amanda", "Thiago", "Isabela", "Helena", "Rodrigo",
+    "Tiane", "Diego", "Carolina", "Isis",
 ]
+
 SOBRENOMES = [
     "Silva", "Santos", "Souza", "Oliveira", "Lima", "Rocha",
-    "Almeida", "Pereira", "Costa", "Melo", "Ribeiro", "Carvalho",
+    "Jansen", "Ferreira", "Gomes", "Martins", "Barbosa", "Almeida",
+    "Pereira", "Costa", "Melo", "Ribeiro", "Carvalho", "Müller",
+    "Dias", "Nunes", "Cardoso", "Teixeira", "Azevedo", "Campos",
+    "Freitas", "Moura", "Pinto", "Soledade", "Farias", "Cavalcante",
+    "Borges", "Macedo", "Ramos", "Vieira", "Barros", "Andrade",
+    "Cunha", "Rezende", "Figueiredo",
 ]
+
 ESTADOS_CIVIS = ["Casado(a)", "Solteiro(a)", "Divorciado(a)", "União Estável"]
+
+
+def gerar_cpf_unico(cpfs_existentes: set[str]) -> str:
+    """Gera um CPF válido (Módulo 11) garantindo unicidade contra o banco."""
+    while True:
+        nums = [random.randint(0, 9) for _ in range(9)]
+        if len(set(nums)) == 1:
+            continue
+        # 1º dígito verificador
+        s1 = sum(n * p for n, p in zip(nums, range(10, 1, -1)))
+        d1 = (s1 * 10 % 11) % 10
+        nums.append(d1)
+        # 2º dígito verificador
+        s2 = sum(n * p for n, p in zip(nums, range(11, 1, -1)))
+        d2 = (s2 * 10 % 11) % 10
+        nums.append(d2)
+        cpf_fmt = (
+            f"{''.join(map(str, nums[:3]))}."
+            f"{''.join(map(str, nums[3:6]))}."
+            f"{''.join(map(str, nums[6:9]))}-"
+            f"{''.join(map(str, nums[9:]))}"
+        )
+        if cpf_fmt not in cpfs_existentes:
+            cpfs_existentes.add(cpf_fmt)
+            return cpf_fmt
+
+
+def gerar_endereco(uid: str) -> str:
+    opcoes = LOGRADOUROS_POR_UNIDADE.get(uid, LOGRADOUROS_POR_UNIDADE["FAB-SF"])
+    rua, bairro, cidade = random.choice(opcoes)
+    numero = random.randint(15, 2450)
+    return f"{rua}, {numero} - {bairro} - {cidade}"
 
 
 def montar_centro_custo(id_area: str, uid: str) -> str:
@@ -228,7 +345,14 @@ def proximo_seq_funcionario(conn) -> int:
     return (int(ultimo) + 1) if ultimo is not None else 1
 
 
-def gerar_func(seq: int, area_forcada: str | None = None) -> dict:
+def carregar_cpfs_existentes(conn) -> set[str]:
+    rows = conn.execute(
+        text("SELECT CPF FROM dbo.Dim_Funcionarios WHERE CPF IS NOT NULL")
+    ).fetchall()
+    return {str(r[0]) for r in rows}
+
+
+def gerar_func(seq: int, cpfs_existentes: set[str], area_forcada: str | None = None) -> dict:
     areas = list(ESTRUTURA_AREAS.keys())
     pesos_area = [ESTRUTURA_AREAS[a]["peso"] for a in areas]
     area = area_forcada or random.choices(areas, weights=pesos_area, k=1)[0]
@@ -238,33 +362,28 @@ def gerar_func(seq: int, area_forcada: str | None = None) -> dict:
     idx_cargo = random.choices(range(len(cfg["cargos"])), weights=pesos_cargo, k=1)[0]
     cargo, sal_base, cbo, _ = cfg["cargos"][idx_cargo]
 
-    uid = "FAB-SF" if area in ("TI", "Qualidade") else cfg["uid"]
+    uid = cfg["uid"]
     cc = montar_centro_custo(cfg["id_area"], uid)
 
-    if area in ("TI", "Qualidade"):
-        turno = "ADM"
-    elif cfg["permite_turnos_fabrica"]:
+    if cfg["permite_turnos_fabrica"]:
         turno = random.choice(["Turno 1", "Turno 2"])
     else:
         turno = cfg["turno_padrao"]
 
     nome = random.choice(NOMES)
     sobrenome = random.choice(SOBRENOMES)
-    bairro = UNIDADES[uid]["bairro"]
-
     salario = sal_base * 100 if MULTIPLICAR_SALARIO_100 else sal_base
 
-    # Dado usado para LTIFR (Taxa de Frequência de Lesões com Afastamento por 1 milhão de horas).
     return {
         "ID_Funcionario": f"FUNC-{seq:04d}",
         "Nome_Completo": f"{nome} {sobrenome}",
         "Email_Corporativo": f"{nome.lower()}.{sobrenome.lower()}.{seq}@mabelebiscoitos.com.br",
-        "Endereco": f"Rua {random.randint(1, 50)}, {random.randint(20, 2400)} - {bairro} - {uid}",
+        "Endereco": gerar_endereco(uid),
         "Estado_Civil": random.choice(ESTADOS_CIVIS),
         "Numero_Dependentes": random.randint(0, 3),
-        "CPF": f"{random.randint(100,999)}.{random.randint(100,999)}.{random.randint(100,999)}-{seq % 100:02d}",
-        "RG": f"{random.randint(10,99)}.{random.randint(100,999)}.{random.randint(100,999)}-{seq % 10}",
-        "Carteira_de_Trabalho": f"{random.randint(1000000,9999999)}/0001-BA",
+        "CPF": gerar_cpf_unico(cpfs_existentes),
+        "RG": f"{random.randint(10, 19)}.{random.randint(100, 999)}.{random.randint(100, 999)}-{random.randint(0, 9)}",
+        "Carteira_de_Trabalho": f"{random.randint(1000000, 9999999)}/0001-BA",
         "CBO": cbo,
         "Unidade_ID": uid,
         "ID_Area": cfg["id_area"],
@@ -353,9 +472,10 @@ def run(dry_run: bool = DRY_RUN) -> None:
             ).scalar()
         )
         seq = proximo_seq_funcionario(conn)
+        cpfs_existentes = carregar_cpfs_existentes(conn)
         adm_qtd, desl_qtd = calcular_movimentos(ativos, META_ATIVOS)
 
-        novos_registros = [gerar_func(seq + i) for i in range(adm_qtd)]
+        novos_registros = [gerar_func(seq + i, cpfs_existentes) for i in range(adm_qtd)]
         novos_df = pd.DataFrame(novos_registros) if novos_registros else pd.DataFrame()
 
         candidatos_desl = []
@@ -380,7 +500,7 @@ def run(dry_run: bool = DRY_RUN) -> None:
             if not novos_df.empty:
                 print(
                     novos_df[
-                        ["ID_Funcionario", "Unidade_ID", "ID_Area", "Area", "Centro_de_Custo", "Cargo", "Salario"]
+                        ["ID_Funcionario", "Nome_Completo", "CPF", "Unidade_ID", "ID_Area", "Area", "Centro_de_Custo", "Cargo", "Salario"]
                     ].to_string(index=False)
                 )
             return

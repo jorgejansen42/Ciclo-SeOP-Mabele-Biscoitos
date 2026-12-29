@@ -1,0 +1,10 @@
+# 1. Sempre simule primeiro (DRY_RUN = true)
+$env:RH_DRY_RUN="true"
+python atualizar_rh_sql.py
+
+# 2. Quando conferir tudo no terminal, execute para gravar no SQL Server
+$env:RH_DRY_RUN="false"
+python atualizar_rh_sql.py
+
+# 3. Por segurança, volte a variável para true após concluir
+$env:RH_DRY_RUN="true"

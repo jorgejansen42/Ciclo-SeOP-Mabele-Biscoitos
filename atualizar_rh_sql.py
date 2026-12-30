@@ -326,6 +326,14 @@ def gerar_endereco(uid: str) -> str:
     numero = random.randint(15, 2450)
     return f"{rua}, {numero} - {bairro} - {cidade}"
 
+DDD_POR_UNIDADE = {
+    "FAB-SF": "71",
+    "CD-SSA": "71",
+    "CD-ILH": "73",
+    "CD-JUA": "74",
+    "CD-VDC": "77",
+    "CD-BAR": "77",
+}
 
 def montar_centro_custo(id_area: str, uid: str) -> str:
     sufixo_area = id_area[-2:]
@@ -379,6 +387,7 @@ def gerar_func(seq: int, cpfs_existentes: set[str], area_forcada: str | None = N
         "Nome_Completo": f"{nome} {sobrenome}",
         "Email_Corporativo": f"{nome.lower()}.{sobrenome.lower()}.{seq}@mabelebiscoitos.com.br",
         "Endereco": gerar_endereco(uid),
+        "Telefone": f"({DDD_POR_UNIDADE.get(uid, '71')}) 9{random.randint(8000, 9999)}-{random.randint(1000, 9999)}",
         "Estado_Civil": random.choice(ESTADOS_CIVIS),
         "Numero_Dependentes": random.randint(0, 3),
         "CPF": gerar_cpf_unico(cpfs_existentes),

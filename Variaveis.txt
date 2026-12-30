@@ -8,3 +8,6 @@ python atualizar_rh_sql.py
 
 # 3. Por segurança, volte a variável para true após concluir
 $env:RH_DRY_RUN="true"
+
+#SELECT MAX(Cliente_ID) AS Maior_ID, COUNT(*) AS Total
+FROM dbo.Dim_Clientes; - Conta a ultima linha de uma tabela especifica no DB SSMS
